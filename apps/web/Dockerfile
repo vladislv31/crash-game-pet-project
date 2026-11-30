@@ -27,3 +27,6 @@ ENV GAME_SERVER_ADDR=game-server:3000 \
 COPY apps/web/nginx/default.conf.template /etc/nginx/templates/
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
 EXPOSE 8080
+# SIGQUIT (the base image's stop signal) waits for open WebSockets forever, so Docker would SIGKILL nginx after
+# 10 s; this caps the wait, and clients reconnect. The directive belongs to the main context, out of conf.d's reach.
+CMD ["nginx", "-g", "daemon off; worker_shutdown_timeout 5s;"]

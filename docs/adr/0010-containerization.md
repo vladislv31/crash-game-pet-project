@@ -36,4 +36,5 @@ The repository is an npm workspaces monorepo with one `package-lock.json` at the
 - `serviceVersion` in logs comes from `npm_package_version`, which only npm sets; under `node dist/main` it reads `unknown`. `commitHash` identifies the build instead.
 - nginx resolves the upstream names once, at start: it does not start while `game-server` or `load-generator` cannot be resolved, and it keeps the old address if a container comes back with a new one until nginx itself restarts.
 - The WebSocket proxy drops a socket that stays silent for `proxy_read_timeout` (set to 120 s); the game server sends updates continuously, so only a stalled server hits it. Every later proxy (ALB, Cloudflare) has the same idle limit under another name.
+- nginx stops on SIGQUIT, which waits for every proxied WebSocket to close; clients keep theirs open, so without `worker_shutdown_timeout 5s` each stop ended in SIGKILL after Docker's 10 s. Open sockets are dropped after 5 s and clients reconnect.
 - Images are the unit that CI builds and every later deployment step consumes.

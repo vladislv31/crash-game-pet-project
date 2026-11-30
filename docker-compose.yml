@@ -64,6 +64,82 @@ services:
       - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./ops/grafana/dashboards:/var/lib/grafana/dashboards:ro
 
+  # The whole stack from images (ADR-0010): `docker compose --profile app up -d --build`, then http://localhost:8080.
+  # COMMIT_HASH comes from the shell, compose does not call git: `COMMIT_HASH=$(git rev-parse --short HEAD) docker compose ...`.
+  game-server:
+    build:
+      context: .
+      dockerfile: apps/game-server/Dockerfile
+      args:
+        COMMIT_HASH: ${COMMIT_HASH:-unknown}
+    profiles: [app]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      REDIS_HOST: redis
+    # Published for Prometheus, which scrapes host.docker.internal:3000 like the server started with npm.
+    ports:
+      - '127.0.0.1:3000:3000'
+    # The image has no HTTP client (ADR-0010), node's fetch does the probe.
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3000/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  load-generator:
+    build:
+      context: .
+      dockerfile: apps/load-generator/Dockerfile
+      args:
+        COMMIT_HASH: ${COMMIT_HASH:-unknown}
+    profiles: [app]
+    depends_on:
+      game-server:
+        condition: service_healthy
+    environment:
+      GAME_SERVER_URL: http://game-server:3000
+      # Run annotations reach Grafana only when the observability profile is up; without it they fail quietly.
+      GRAFANA_URL: http://grafana:3000
+    ports:
+      - '127.0.0.1:3100:3100'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3100/metrics').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    profiles: [app]
+    # nginx resolves its upstreams once at start and exits if a name does not resolve yet.
+    depends_on:
+      game-server:
+        condition: service_healthy
+      load-generator:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:8080:8080'
+
 volumes:
   postgres-data:
   redis-data:

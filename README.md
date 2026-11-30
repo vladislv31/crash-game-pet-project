@@ -66,6 +66,12 @@ npm run dev -w web
 
 The game server listens on port 3000 and applies migrations on start; the client runs on http://localhost:5173. `npm run verify` runs formatting, lint, type checks, unit and integration tests.
 
+Or run the whole stack from Docker images, with nginx serving the client and proxying the API and WebSocket ([ADR-0010](docs/adr/0010-containerization.md)), on http://localhost:8080:
+
+```bash
+docker compose --profile app up -d --build
+```
+
 ## Observability
 
 Details for everything below are in [docs/observability.md](docs/observability.md).
