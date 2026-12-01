@@ -57,3 +57,29 @@ jobs:
       - run: npm ci
 
       - run: npm run verify
+
+  # verify builds on the full checkout; this catches what only breaks inside the image (COPY paths, .dockerignore).
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # A broken web image must not hide whether the other two still build.
+      fail-fast: false
+      matrix:
+        app: [game-server, load-generator, web]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # The docker-container builder is the one that can export layer cache to GitHub Actions.
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/${{ matrix.app }}/Dockerfile
+          build-args: COMMIT_HASH=${{ github.sha }}
+          push: false
+          # mode=max keeps the deps and build stages too; scope stops the three images overwriting each other's cache.
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,scope=${{ matrix.app }},mode=max
