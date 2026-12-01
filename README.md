@@ -1,5 +1,7 @@
 # Crash Game
 
+[![CI](https://github.com/vladislv31/crash-game-pet-project/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vladislv31/crash-game-pet-project/actions/workflows/ci.yml)
+
 A multiplayer crash game (iGaming) over WebSockets, built to learn and experiment with scaling, observability and money safety. Players bet during a 15 s betting phase, watch the multiplier grow and cash out before the round crashes. The server is authoritative: the client never decides the multiplier, the crash point or a payout.
 
 ![A crashed round with load generator bots that bet and cashed out](docs/images/game.png)
@@ -64,7 +66,7 @@ npm run start:dev -w game-server
 npm run dev -w web
 ```
 
-The game server listens on port 3000 and applies migrations on start; the client runs on http://localhost:5173. `npm run verify` runs formatting, lint, type checks, unit and integration tests.
+The game server listens on port 3000 and applies migrations on start; the client runs on http://localhost:5173. `npm run verify` runs formatting, lint, type checks, unit and integration tests. GitHub Actions runs it on every push to `main` and every pull request, with Postgres and Redis as service containers, and builds the three Docker images alongside ([workflow](.github/workflows/ci.yml)).
 
 Or run the whole stack from Docker images, with nginx serving the client and proxying the API and WebSocket ([ADR-0010](docs/adr/0010-containerization.md)), on http://localhost:8080:
 

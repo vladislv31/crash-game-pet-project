@@ -20,7 +20,7 @@
 
 ## In progress
 
-- Deployment track: ADR-0010 containerization, `apps/game-server/Dockerfile` (multi-stage, non-root, `node` as PID 1); load-generator and web images and a compose profile for the full stack next
+- Deployment track: images for all three apps and the compose profile `app` (ADR-0010); GitHub Actions CI (`.github/workflows/ci.yml`) runs `npm run verify` and builds the images on every push to `main` and every PR; Terraform with S3 remote state next
 - Phase 2, implemented by Claude on request, awaiting owner review and first manual run:
   - ADR-0003 (protocol, fake auth) and ADR-0004 (wallet, settlement)
   - `packages/contracts`: type-only message contract
