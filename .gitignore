@@ -3,3 +3,9 @@ dist/
 .env
 coverage/
 logs/
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+backend.hcl
