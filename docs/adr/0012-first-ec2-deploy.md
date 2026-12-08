@@ -18,6 +18,7 @@ The game has fake auth (ADR-0003), and the test dashboard lets anyone who can op
 - **A public subnet with an internet gateway, no NAT Gateway.**
 - **Shell access through SSM Session Manager:** no SSH port and no key pair.
 - **Inbound traffic: port 80 from one allowed address only**, set in a git-ignored `terraform.tfvars`.
+- **Container logs go to CloudWatch Logs** through Docker's `awslogs` driver in non-blocking mode and are kept for 7 days. A metric filter counts lines with `level: error`, and an alarm on it sends an email through SNS.
 - **IMDSv2 is required, with a hop limit of 1**, so containers on the bridge network cannot obtain the instance role's credentials.
 
 ## Alternatives
@@ -27,6 +28,7 @@ The game has fake auth (ADR-0003), and the test dashboard lets anyone who can op
 - **SSH for access and deploys:** an open port and a long-lived key to protect, with access managed outside IAM.
 - **AWS access keys in GitHub secrets:** simpler to set up, but they do not expire and work from anywhere if leaked.
 - **Deploy on every push to `main`:** would fail most of the time, because the environment is usually destroyed.
+- **Prometheus and Grafana on the server (ADR-0006):** they would share 2 GB of memory with the game and go down together with the server they watch.
 
 ## Consequences
 
@@ -36,3 +38,5 @@ The game has fake auth (ADR-0003), and the test dashboard lets anyone who can op
 - Traffic is plain HTTP. Nothing sensitive may be entered.
 - The deploy role can run any command as root on the instance, so write access to `main` equals root on the server.
 - When the allowed address changes, the security group needs another `terraform apply`.
+- Log lines can be lost when CloudWatch is slower than the application. The game is never blocked by logging.
+- The alarm sees only logged errors: a dead server logs nothing and raises no alarm.

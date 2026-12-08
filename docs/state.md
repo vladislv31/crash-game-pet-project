@@ -20,7 +20,7 @@
 
 ## In progress
 
-- Deployment track: images for all three apps and the compose profile `app` (ADR-0010); GitHub Actions CI (`.github/workflows/ci.yml`) runs `npm run verify` and builds the images on every push to `main` and every PR; Terraform (ADR-0011): `infra/bootstrap` with the S3 state bucket is applied, its state lives in that bucket; `infra/envs/dev` holds a VPC, went through apply and destroy, currently destroyed; EC2 server, ECR and the manual `Deploy` workflow (ADR-0012) are written, not applied yet
+- Deployment track: images for all three apps and the compose profile `app` (ADR-0010); GitHub Actions CI (`.github/workflows/ci.yml`) runs `npm run verify` and builds the images on every push to `main` and every PR; Terraform (ADR-0011): `infra/bootstrap` with the S3 state bucket is applied, its state lives in that bucket; `infra/envs/dev` holds a VPC, the EC2 server and ECR; the manual `Deploy` workflow (ADR-0012) has deployed the game to it; CloudWatch logs and the error alarm are written, not applied yet
 - Phase 2, implemented by Claude on request, awaiting owner review and first manual run:
   - ADR-0003 (protocol, fake auth) and ADR-0004 (wallet, settlement)
   - `packages/contracts`: type-only message contract
