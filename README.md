@@ -52,7 +52,8 @@ NestJS game server with raw `ws`, PostgreSQL (TypeORM), a React + Vite client, p
 | `apps/web`            | player UI and load lab page                                    |
 | `apps/load-generator` | WebSocket bots for load runs                                   |
 | `packages/contracts`  | WebSocket message types shared by server and client            |
-| `ops/`                | Prometheus config, Grafana provisioning and dashboards         |
+| `infra/`              | Terraform: state bucket and the AWS environment                |
+| `ops/`                | Prometheus config, Grafana dashboards, deploy script           |
 | `docs/`               | plan, state, ADRs, observability guide, experiment write-ups   |
 
 ## Running locally
@@ -73,6 +74,25 @@ Or run the whole stack from Docker images, with nginx serving the client and pro
 ```bash
 docker compose --profile app up -d --build
 ```
+
+## Deployment
+
+Terraform creates the AWS environment, and a manually started GitHub Actions workflow delivers new versions to it ([ADR-0011](docs/adr/0011-infrastructure-as-code.md), [ADR-0012](docs/adr/0012-first-ec2-deploy.md)). The environment exists only while it is in use, so there is no public demo.
+
+```mermaid
+flowchart LR
+  actions["GitHub Actions<br/>Deploy workflow"] -- "push images (OIDC)" --> ecr["ECR"]
+  actions -- "run deploy.sh (OIDC)" --> ssm["SSM"]
+  ssm --> ec2["EC2<br/>Docker Compose: nginx · game server · load generator · PostgreSQL · Redis"]
+  ecr -- pull --> ec2
+  browser["Browser"] -- "HTTP · WebSocket" --> ec2
+  ec2 -- container logs --> cw["CloudWatch"]
+  cw -- "error alarm (SNS)" --> email["Email"]
+```
+
+- **No stored AWS keys.** GitHub gets short-lived credentials through OIDC, for workflows on `main` only.
+- **No SSH.** Deploys and shell access go through SSM; the only open port is 80, for one allowed address.
+- **Alerting.** Container logs go to CloudWatch, and an error line triggers an email.
 
 ## Observability
 
