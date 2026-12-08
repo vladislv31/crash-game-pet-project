@@ -3,6 +3,7 @@ import { FormEvent, useState } from 'react';
 
 import { RoundState } from '../game-state';
 import { formatMultiplier } from '../multiplier';
+import { createRequestId } from '../request-id';
 
 interface BetPanelProps {
   round: RoundState | null;
@@ -22,7 +23,7 @@ export function BetPanel({ round, myBet, send }: BetPanelProps) {
     event.preventDefault();
     const message: BetMessage = {
       type: 'bet',
-      requestId: crypto.randomUUID(),
+      requestId: createRequestId(),
       amount: amount.trim(),
     };
 
@@ -67,7 +68,7 @@ export function BetPanel({ round, myBet, send }: BetPanelProps) {
         type="button"
         className="cashout"
         disabled={!canCashOut}
-        onClick={() => send({ type: 'cashout', requestId: crypto.randomUUID() })}
+        onClick={() => send({ type: 'cashout', requestId: createRequestId() })}
       >
         Cash out
       </button>

@@ -2,6 +2,7 @@ import type { ClientMessage, ServerMessage, TournamentRankRequestMessage } from 
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 
 import { GameState, INITIAL_STATE, reduce } from './game-state';
+import { createRequestId } from './request-id';
 
 const UNAUTHORIZED_CLOSE_CODE = 4401;
 const RECONNECT_DELAY_MS = 1_000;
@@ -66,7 +67,7 @@ export function useGameSocket(
     if (socket?.readyState === WebSocket.OPEN) {
       const message: TournamentRankRequestMessage = {
         type: 'tournament:rank',
-        requestId: crypto.randomUUID(),
+        requestId: createRequestId(),
       };
       socket.send(JSON.stringify(message));
     }
