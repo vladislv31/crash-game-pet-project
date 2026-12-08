@@ -1,0 +1,22 @@
+# The EC2 server (ADR-0012): images from the registry instead of local builds, the game on port 80.
+# Used by .github/workflows/deploy.yml on top of docker-compose.yml.
+services:
+  postgres:
+    restart: unless-stopped
+
+  redis:
+    restart: unless-stopped
+
+  game-server:
+    image: ${REGISTRY:?}/crash-game/game-server:${IMAGE_TAG:?}
+    restart: unless-stopped
+
+  load-generator:
+    image: ${REGISTRY:?}/crash-game/load-generator:${IMAGE_TAG:?}
+    restart: unless-stopped
+
+  web:
+    image: ${REGISTRY:?}/crash-game/web:${IMAGE_TAG:?}
+    restart: unless-stopped
+    ports:
+      - '80:8080'
