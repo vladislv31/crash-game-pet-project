@@ -77,16 +77,18 @@ docker compose --profile app up -d --build
 
 ## Deployment
 
-Terraform creates the AWS environment, and a manually started GitHub Actions workflow delivers new versions to it ([ADR-0011](docs/adr/0011-infrastructure-as-code.md), [ADR-0012](docs/adr/0012-first-ec2-deploy.md)). The environment exists only while it is in use, so there is no public demo.
+Terraform creates the AWS environment, and a manually started GitHub Actions workflow delivers new versions to it ([ADR-0011](docs/adr/0011-infrastructure-as-code.md), [ADR-0012](docs/adr/0012-first-ec2-deploy.md)). For load tests the load generator gets a server of its own, so the bots do not take CPU from the game ([ADR-0013](docs/adr/0013-separate-load-server.md)). The environment exists only while it is in use, so there is no public demo.
 
 ```mermaid
 flowchart LR
   actions["GitHub Actions<br/>Deploy workflow"] -- "push images (OIDC)" --> ecr["ECR"]
   actions -- "run deploy.sh (OIDC)" --> ssm["SSM"]
-  ssm --> ec2["EC2<br/>Docker Compose: nginx · game server · load generator · PostgreSQL · Redis"]
-  ecr -- pull --> ec2
+  ssm --> ec2["EC2: game<br/>Docker Compose: nginx · game server · PostgreSQL · Redis"]
+  ssm --> load["EC2: load, during load tests<br/>load generator"]
+  ecr -- pull --> ec2 & load
   browser["Browser"] -- "HTTP · WebSocket" --> ec2
-  ec2 -- container logs --> cw["CloudWatch"]
+  load -- "WebSocket bots (private network)" --> ec2
+  ec2 & load -- container logs --> cw["CloudWatch"]
   cw -- "error alarm (SNS)" --> email["Email"]
 ```
 

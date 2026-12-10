@@ -1,6 +1,7 @@
 #!/bin/bash
-# Runs on the EC2 server as root, sent by .github/workflows/deploy.yml through SSM.
-# Expects REGISTRY, IMAGE_TAG (the commit hash) and REPOSITORY (owner/name on GitHub).
+# Runs on an EC2 server as root, sent by .github/workflows/deploy.yml through SSM.
+# Expects ROLE (app or load), REGISTRY, IMAGE_TAG (the commit hash), REPOSITORY (owner/name on GitHub),
+# GAME_SERVER_ADDR and LOAD_GENERATOR_ADDR (private host:port of the two servers).
 set -euo pipefail
 
 # SSM starts commands without HOME; docker and the ECR credential helper need it.
@@ -22,8 +23,24 @@ compose() {
   docker compose -f docker-compose.yml -f docker-compose.deploy.yml --profile app "$@"
 }
 
-compose pull --quiet
-compose up -d --no-build --wait --wait-timeout 180
+case "$ROLE" in
+  app)
+    compose pull --quiet game-server web
+    # web brings up game-server, PostgreSQL and Redis through depends_on.
+    compose up -d --no-build --wait --wait-timeout 180 web
+    # Left over from deploys made before the load generator had a server of its own.
+    compose rm -sf load-generator
+    ;;
+  load)
+    compose pull --quiet load-generator
+    compose up -d --no-build --no-deps --wait --wait-timeout 180 load-generator
+    ;;
+  *)
+    echo "Unknown ROLE: $ROLE" >&2
+    exit 1
+    ;;
+esac
+
 # Old images would fill the 16 GB disk after enough deploys.
 docker image prune -af >/dev/null
 compose ps --format 'table {{.Service}}\t{{.Status}}'

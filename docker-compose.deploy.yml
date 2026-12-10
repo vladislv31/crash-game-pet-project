@@ -1,5 +1,5 @@
-# The EC2 server (ADR-0012): images from the registry instead of local builds, the game on port 80.
-# Used by .github/workflows/deploy.yml on top of docker-compose.yml.
+# The EC2 servers (ADR-0012, ADR-0013): images from the registry instead of local builds, the game on port 80,
+# the load generator on a server of its own. Used by .github/workflows/deploy.yml on top of docker-compose.yml.
 x-logging: &cloudwatch
   driver: awslogs
   options:
@@ -24,15 +24,28 @@ services:
     image: ${REGISTRY:?}/crash-game/game-server:${IMAGE_TAG:?}
     restart: unless-stopped
     logging: *cloudwatch
+    # Reached by the bots over the private network; the security group admits only the load server.
+    ports: !override
+      - '3000:3000'
 
   load-generator:
     image: ${REGISTRY:?}/crash-game/load-generator:${IMAGE_TAG:?}
     restart: unless-stopped
     logging: *cloudwatch
+    environment:
+      GAME_SERVER_URL: http://${GAME_SERVER_ADDR:?}
+    ports: !override
+      - '3100:3100'
 
   web:
     image: ${REGISTRY:?}/crash-game/web:${IMAGE_TAG:?}
     restart: unless-stopped
     logging: *cloudwatch
+    # The load generator runs on another server, or not at all.
+    depends_on: !override
+      game-server:
+        condition: service_healthy
+    environment:
+      LOAD_GENERATOR_ADDR: ${LOAD_GENERATOR_ADDR:?}
     ports:
       - '80:8080'

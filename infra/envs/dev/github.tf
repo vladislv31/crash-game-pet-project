@@ -48,10 +48,10 @@ resource "aws_iam_role_policy" "deploy" {
         Sid    = "RunCommandOnServer"
         Effect = "Allow"
         Action = "ssm:SendCommand"
-        Resource = [
-          aws_instance.server.arn,
-          "arn:aws:ssm:eu-central-1::document/AWS-RunShellScript",
-        ]
+        Resource = concat(
+          [aws_instance.server.arn, "arn:aws:ssm:eu-central-1::document/AWS-RunShellScript"],
+          aws_instance.load[*].arn,
+        )
       },
       {
         # These actions do not support resource-level permissions.

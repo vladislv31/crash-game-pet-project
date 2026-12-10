@@ -7,3 +7,9 @@ variable "alert_email" {
   description = "Receives the alarm emails. Set in the git-ignored terraform.tfvars."
   type        = string
 }
+
+variable "load_generator_enabled" {
+  description = "Runs the load generator on its own server. Turn on for load tests only."
+  type        = bool
+  default     = false
+}

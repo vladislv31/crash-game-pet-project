@@ -67,33 +67,53 @@ jobs:
       - uses: aws-actions/amazon-ecr-login@v2
         id: ecr
 
-      - name: Update the server
+      - name: Update the servers
         env:
           REGISTRY: ${{ steps.ecr.outputs.registry }}
         run: |
-          instance_id=$(aws ec2 describe-instances \
-            --filters Name=tag:Name,Values=crash-game-dev Name=instance-state-name,Values=running \
-            --query 'Reservations[0].Instances[0].InstanceId' --output text)
-          if [ "$instance_id" = None ]; then
-            echo '::error::No running server, run terraform apply first'
+          # Prints "<instance id> <private IP>" of the running server with this Name tag, or nothing.
+          find_server() {
+            aws ec2 describe-instances \
+              --filters "Name=tag:Name,Values=$1" Name=instance-state-name,Values=running \
+              --query 'Reservations[0].Instances[0].[InstanceId, PrivateIpAddress]' --output text | grep -v None || true
+          }
+
+          deploy_to() {
+            local instance_id=$1 role=$2
+            local script command command_id status
+            script=$(base64 -w0 ops/deploy/deploy.sh)
+            command="ROLE=$role REGISTRY=$REGISTRY IMAGE_TAG=$GITHUB_SHA REPOSITORY=$GITHUB_REPOSITORY GAME_SERVER_ADDR=$GAME_SERVER_ADDR LOAD_GENERATOR_ADDR=$LOAD_GENERATOR_ADDR bash -c \"\$(echo $script | base64 -d)\""
+            command_id=$(aws ssm send-command \
+              --instance-ids "$instance_id" \
+              --document-name AWS-RunShellScript \
+              --parameters "$(jq -n --arg command "$command" '{commands: [$command], executionTimeout: ["600"]}')" \
+              --query Command.CommandId --output text)
+
+            status=Pending
+            while [[ $status =~ ^(Pending|InProgress|Delayed)$ ]]; do
+              sleep 5
+              status=$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$instance_id" \
+                --query Status --output text)
+            done
+
+            echo "== $role: $status"
+            aws ssm get-command-invocation --command-id "$command_id" --instance-id "$instance_id" \
+              --query '[StandardOutputContent, StandardErrorContent]' --output text
+            [ "$status" = Success ]
+          }
+
+          read -r app_id app_ip <<<"$(find_server crash-game-dev)" || true
+          if [ -z "${app_id:-}" ]; then
+            echo '::error::No running game server, run terraform apply first'
             exit 1
           fi
+          read -r load_id load_ip <<<"$(find_server crash-game-dev-load)" || true
 
-          script=$(base64 -w0 ops/deploy/deploy.sh)
-          command="REGISTRY=$REGISTRY IMAGE_TAG=$GITHUB_SHA REPOSITORY=$GITHUB_REPOSITORY bash -c \"\$(echo $script | base64 -d)\""
-          command_id=$(aws ssm send-command \
-            --instance-ids "$instance_id" \
-            --document-name AWS-RunShellScript \
-            --parameters "$(jq -n --arg command "$command" '{commands: [$command], executionTimeout: ["600"]}')" \
-            --query Command.CommandId --output text)
+          GAME_SERVER_ADDR=$app_ip:3000
+          # Without a load server the test dashboard gets 502 instead of nginx failing to start.
+          LOAD_GENERATOR_ADDR=${load_ip:-127.0.0.1}:3100
 
-          status=Pending
-          while [[ $status =~ ^(Pending|InProgress|Delayed)$ ]]; do
-            sleep 5
-            status=$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$instance_id" \
-              --query Status --output text)
-          done
-
-          aws ssm get-command-invocation --command-id "$command_id" --instance-id "$instance_id" \
-            --query '[StandardOutputContent, StandardErrorContent]' --output text
-          [ "$status" = Success ]
+          deploy_to "$app_id" app
+          if [ -n "${load_id:-}" ]; then
+            deploy_to "$load_id" load
+          fi
