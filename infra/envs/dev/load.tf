@@ -32,9 +32,10 @@ resource "aws_vpc_security_group_ingress_rule" "load_from_game" {
 resource "aws_instance" "load" {
   count = var.load_generator_enabled ? 1 : 0
 
-  ami                    = data.aws_ssm_parameter.ubuntu.insecure_value
-  instance_type          = "t4g.small"
-  subnet_id              = aws_subnet.public.id
+  ami           = data.aws_ssm_parameter.ubuntu.insecure_value
+  instance_type = "t4g.small"
+  # eu-central-1a ran out of t4g.small on 2026-12-14; the bots add about a millisecond crossing zones.
+  subnet_id              = aws_subnet.public_b.id
   vpc_security_group_ids = [aws_security_group.load.id]
   # Same needs as the game server: pull images, write logs, take commands through SSM.
   iam_instance_profile = aws_iam_instance_profile.server.name
@@ -57,7 +58,7 @@ resource "aws_instance" "load" {
     Name = "crash-game-dev-load"
   }
 
-  depends_on = [aws_route_table_association.public, aws_vpc_security_group_egress_rule.load_all]
+  depends_on = [aws_route_table_association.public_b, aws_vpc_security_group_egress_rule.load_all]
 
   lifecycle {
     ignore_changes = [ami]

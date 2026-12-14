@@ -12,7 +12,7 @@ In ADR-0012 the load generator shares a 2-vCPU instance with the game server, Po
 - **The load generator runs on its own EC2 instance**, created only when `load_generator_enabled` is true and destroyed by turning it off; the game server is not touched.
 - **The two servers talk over the private network.** The bots reach the game server on port 3000, past nginx; nginx on the game server proxies the test dashboard to port 3100 of the load server. Security groups allow only these two paths, each from the other server's group.
 - **One `Deploy` workflow updates both servers.** It finds them by tag, passes their private addresses to `ops/deploy/deploy.sh` and deploys to the load server only if it is running.
-- **Same image, instance type and role as the game server.**
+- **Same image, instance type and role as the game server, in another availability zone** (`eu-central-1b`). The game server's zone ran out of `t4g.small` capacity; crossing zones adds about a millisecond to each request of the bots.
 
 ## Alternatives
 
