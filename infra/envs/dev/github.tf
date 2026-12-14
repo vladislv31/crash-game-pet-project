@@ -49,7 +49,7 @@ resource "aws_iam_role_policy" "deploy" {
         Effect = "Allow"
         Action = "ssm:SendCommand"
         Resource = concat(
-          [aws_instance.server.arn, "arn:aws:ssm:eu-central-1::document/AWS-RunShellScript"],
+          [aws_instance.server.arn, aws_instance.monitoring.arn, "arn:aws:ssm:eu-central-1::document/AWS-RunShellScript"],
           aws_instance.load[*].arn,
         )
       },

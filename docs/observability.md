@@ -64,6 +64,8 @@ What the server promises, measured on the server alone, so they hold in producti
 
 Next to the delivered ticks the row shows **Ticks fired within 50 ms** (`crash_tick_delay_seconds`, the timer alone). It is not an objective but tells the cause apart: a busy event loop drops both shares, a long broadcast drops only the delivered one. Bets and cash-outs are kept apart: thousands of good bets would hide a few failed cash-outs, and a cash-out is the player's win. Server latency leaves out the network and the client, so players see a little more; the load runs check the player side with their own SLOs ([performance test plan](experiments/performance-test-plan.md)).
 
+In AWS, Grafana on the monitoring server alerts on the two latency objectives (`ops/grafana/alerting/slo.yml`, [ADR-0014](adr/0014-monitoring-server.md)): an email through SNS when either share stays below 99.9% over 5 minutes for a minute. The local Grafana has no alert rules.
+
 ## Dashboard panels
 
 | Panel                                                 | What it shows                                                                                                                                                                                                                                                               |

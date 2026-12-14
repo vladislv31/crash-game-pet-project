@@ -1,0 +1,59 @@
+# Loaded only on the monitoring server in AWS (ADR-0014), where Grafana can publish to SNS with the server's role.
+# $SNS_TOPIC_ARN comes from the environment; the account ID in it stays out of the repository.
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: email-via-sns
+    receivers:
+      - uid: email-via-sns
+        type: sns
+        settings:
+          topic_arn: $SNS_TOPIC_ARN
+          # No access keys: Grafana takes the instance role from the default credentials chain.
+          sigv4:
+            region: eu-central-1
+
+policies:
+  - orgId: 1
+    receiver: email-via-sns
+    group_by: [alertname]
+
+groups:
+  - orgId: 1
+    name: slo
+    folder: SLO
+    interval: 30s
+    rules:
+      # The latency objectives from docs/observability.md: 99.9% of bets and of cash-outs answered within 200 ms.
+      - uid: request-latency-slo
+        title: Bets or cash-outs within 200 ms below 99.9%
+        condition: C
+        for: 1m
+        # No requests means no data, which is not a breach.
+        noDataState: OK
+        execErrState: Error
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                sum by (type) (rate(crash_ws_request_duration_seconds_bucket{type=~"bet|cashout",le="0.2"}[5m]))
+                / sum by (type) (rate(crash_ws_request_duration_seconds_count{type=~"bet|cashout"}[5m]))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [0.999]
+        annotations:
+          summary: '{{ $labels.type }} within 200 ms: {{ humanizePercentage $values.A.Value }} over the last 5 minutes'

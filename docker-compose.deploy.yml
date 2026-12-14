@@ -1,5 +1,5 @@
-# The EC2 servers (ADR-0012, ADR-0013): images from the registry instead of local builds, the game on port 80,
-# the load generator on a server of its own. Used by .github/workflows/deploy.yml on top of docker-compose.yml.
+# The EC2 servers (ADR-0012, ADR-0013, ADR-0014): images from the registry instead of local builds, the game on port 80,
+# the load generator and monitoring on servers of their own. Used by .github/workflows/deploy.yml on top of docker-compose.yml.
 x-logging: &cloudwatch
   driver: awslogs
   options:
@@ -20,6 +20,27 @@ services:
     restart: unless-stopped
     logging: *cloudwatch
 
+  prometheus:
+    restart: unless-stopped
+    logging: *cloudwatch
+    volumes: !override
+      - ./ops/prometheus/prometheus.aws.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+
+  grafana:
+    restart: unless-stopped
+    logging: *cloudwatch
+    environment:
+      SNS_TOPIC_ARN: ${SNS_TOPIC_ARN:?}
+    ports: !override
+      - '3001:3000'
+    # The alert rules and the SNS contact point exist only here, so the local Grafana does not try to send email.
+    volumes: !override
+      - ./ops/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./ops/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./ops/grafana/alerting:/etc/grafana/provisioning/alerting:ro
+      - ./ops/grafana/dashboards:/var/lib/grafana/dashboards:ro
+
   game-server:
     image: ${REGISTRY:?}/crash-game/game-server:${IMAGE_TAG:?}
     restart: unless-stopped
@@ -34,6 +55,7 @@ services:
     logging: *cloudwatch
     environment:
       GAME_SERVER_URL: http://${GAME_SERVER_ADDR:?}
+      GRAFANA_URL: http://${GRAFANA_ADDR:?}
     ports: !override
       - '3100:3100'
 

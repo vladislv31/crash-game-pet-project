@@ -1,0 +1,28 @@
+# The monitoring server in AWS (ADR-0014): same settings as prometheus.yml, targets found through the EC2 API.
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: game-server
+    metrics_path: /metrics
+    ec2_sd_configs:
+      - region: eu-central-1
+        port: 3000
+        filters:
+          - name: tag:Name
+            values: [crash-game-dev]
+          - name: instance-state-name
+            values: [running]
+
+  # Present only while the load server exists.
+  - job_name: load-generator
+    metrics_path: /metrics
+    ec2_sd_configs:
+      - region: eu-central-1
+        port: 3100
+        filters:
+          - name: tag:Name
+            values: [crash-game-dev-load]
+          - name: instance-state-name
+            values: [running]

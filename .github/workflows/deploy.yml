@@ -82,7 +82,7 @@ jobs:
             local instance_id=$1 role=$2
             local script command command_id status
             script=$(base64 -w0 ops/deploy/deploy.sh)
-            command="ROLE=$role REGISTRY=$REGISTRY IMAGE_TAG=$GITHUB_SHA REPOSITORY=$GITHUB_REPOSITORY GAME_SERVER_ADDR=$GAME_SERVER_ADDR LOAD_GENERATOR_ADDR=$LOAD_GENERATOR_ADDR bash -c \"\$(echo $script | base64 -d)\""
+            command="ROLE=$role REGISTRY=$REGISTRY IMAGE_TAG=$GITHUB_SHA REPOSITORY=$GITHUB_REPOSITORY GAME_SERVER_ADDR=$GAME_SERVER_ADDR LOAD_GENERATOR_ADDR=$LOAD_GENERATOR_ADDR GRAFANA_ADDR=$GRAFANA_ADDR SNS_TOPIC_ARN=$SNS_TOPIC_ARN bash -c \"\$(echo $script | base64 -d)\""
             command_id=$(aws ssm send-command \
               --instance-ids "$instance_id" \
               --document-name AWS-RunShellScript \
@@ -108,12 +108,19 @@ jobs:
             exit 1
           fi
           read -r load_id load_ip <<<"$(find_server crash-game-dev-load)" || true
+          read -r monitoring_id monitoring_ip <<<"$(find_server crash-game-dev-monitoring)" || true
 
           GAME_SERVER_ADDR=$app_ip:3000
           # Without a load server the test dashboard gets 502 instead of nginx failing to start.
           LOAD_GENERATOR_ADDR=${load_ip:-127.0.0.1}:3100
+          GRAFANA_ADDR=${monitoring_ip:-127.0.0.1}:3001
+          # The account ID is masked in the logs by configure-aws-credentials.
+          SNS_TOPIC_ARN=arn:aws:sns:$AWS_REGION:$(aws sts get-caller-identity --query Account --output text):crash-game-dev-alerts
 
           deploy_to "$app_id" app
+          if [ -n "${monitoring_id:-}" ]; then
+            deploy_to "$monitoring_id" monitoring
+          fi
           if [ -n "${load_id:-}" ]; then
             deploy_to "$load_id" load
           fi

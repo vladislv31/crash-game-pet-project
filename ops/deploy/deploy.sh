@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs on an EC2 server as root, sent by .github/workflows/deploy.yml through SSM.
-# Expects ROLE (app or load), REGISTRY, IMAGE_TAG (the commit hash), REPOSITORY (owner/name on GitHub),
-# GAME_SERVER_ADDR and LOAD_GENERATOR_ADDR (private host:port of the two servers).
+# Expects ROLE (app, load or monitoring), REGISTRY, IMAGE_TAG (the commit hash), REPOSITORY (owner/name on GitHub),
+# GAME_SERVER_ADDR, LOAD_GENERATOR_ADDR and GRAFANA_ADDR (private host:port of the servers), SNS_TOPIC_ARN.
 set -euo pipefail
 
 # SSM starts commands without HOME; docker and the ECR credential helper need it.
@@ -15,12 +15,13 @@ cd /opt/crash-game
 
 echo "{\"credHelpers\":{\"$REGISTRY\":\"ecr-login\"}}" >"$HOME/.docker/config.json"
 
-for file in docker-compose.yml docker-compose.deploy.yml; do
-  curl -fsSL "https://raw.githubusercontent.com/$REPOSITORY/$IMAGE_TAG/$file" -o "$file"
-done
+# The compose files and ops/ (Prometheus and Grafana configs) of the deployed commit; ops/ is replaced as a whole.
+rm -rf ops
+curl -fsSL "https://codeload.github.com/$REPOSITORY/tar.gz/$IMAGE_TAG" |
+  tar -xz --strip-components=1 --wildcards '*/docker-compose.yml' '*/docker-compose.deploy.yml' '*/ops/*'
 
 compose() {
-  docker compose -f docker-compose.yml -f docker-compose.deploy.yml --profile app "$@"
+  docker compose -f docker-compose.yml -f docker-compose.deploy.yml --profile app --profile observability "$@"
 }
 
 case "$ROLE" in
@@ -34,6 +35,11 @@ case "$ROLE" in
   load)
     compose pull --quiet load-generator
     compose up -d --no-build --no-deps --wait --wait-timeout 180 load-generator
+    ;;
+  monitoring)
+    compose pull --quiet prometheus grafana
+    # Provisioning files are read only at start, so a changed alert rule needs a fresh container.
+    compose up -d --no-build --wait --wait-timeout 180 --force-recreate prometheus grafana
     ;;
   *)
     echo "Unknown ROLE: $ROLE" >&2
