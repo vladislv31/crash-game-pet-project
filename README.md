@@ -77,7 +77,7 @@ docker compose --profile app up -d --build
 
 ## Deployment
 
-Terraform creates the AWS environment, and a manually started GitHub Actions workflow delivers new versions to it ([ADR-0011](docs/adr/0011-infrastructure-as-code.md), [ADR-0012](docs/adr/0012-first-ec2-deploy.md)). For load tests the load generator gets a server of its own, so the bots do not take CPU from the game ([ADR-0013](docs/adr/0013-separate-load-server.md)). Prometheus and Grafana run on a third server and send an email when a latency objective is missed ([ADR-0014](docs/adr/0014-monitoring-server.md)). The environment exists only while it is in use, so there is no public demo.
+Terraform creates the AWS environment, and a manually started GitHub Actions workflow delivers new versions to it ([ADR-0011](docs/adr/0011-infrastructure-as-code.md), [ADR-0012](docs/adr/0012-first-ec2-deploy.md)). For load tests the load generator gets a server of its own, so the bots do not take CPU from the game ([ADR-0013](docs/adr/0013-separate-load-server.md)). Prometheus and Grafana run on a third server and send an email when a service level objective is missed ([ADR-0014](docs/adr/0014-monitoring-server.md)). The environment exists only while it is in use, so there is no public demo.
 
 ```mermaid
 flowchart LR
@@ -96,7 +96,7 @@ flowchart LR
 
 - **No stored AWS keys.** GitHub gets short-lived credentials through OIDC, for workflows on `main` only.
 - **No SSH.** Deploys and shell access go through SSM; the only open port is 80, for one allowed address.
-- **Alerting.** Container logs go to CloudWatch, and an error line triggers an email; Grafana sends one when bets or cash-outs miss the 200 ms objective.
+- **Alerting.** Container logs go to CloudWatch, and an error line triggers an email; Grafana sends one when any service level objective is missed.
 
 ## Observability
 

@@ -11,7 +11,7 @@ In AWS only CloudWatch watches the game (ADR-0012), and it sees logged errors, n
 
 - **Prometheus and Grafana run on their own EC2 instance**, with the same images and dashboards as locally. The game server is busy under load and the load server lives only during tests, so neither is a good home for them.
 - **Prometheus finds its targets through the EC2 API** by Name tag, so the load server is scraped while it exists and dropped when it is destroyed, with no redeploy.
-- **An SLO alert is provisioned from `ops/grafana/alerting`:** fewer than 99.9% of bets or of cash-outs answered within 200 ms over 5 minutes, held for 1 minute. Grafana sends it to the SNS topic of the CloudWatch alarm, so both arrive at the same email address. The file is mounted only in AWS; the local Grafana stays without alert rules.
+- **Every objective in `docs/observability.md` is an alert rule, provisioned from `ops/grafana/alerting`,** with the dashboard's thresholds over the last 5 minutes. A breach must last a minute before the email; a money mismatch is sent at once. Grafana sends it to the SNS topic of the CloudWatch alarm, so both arrive at the same email address. The file is mounted only in AWS; the local Grafana stays without alert rules.
 - **The monitoring role can describe instances, publish to that one topic and write logs.** Its containers reach the role through IMDS with a hop limit of 2; the other servers keep 1.
 - **Grafana listens on port 3001 for the allowed address**, and for the load server's annotations. It keeps the anonymous admin access of the local setup.
 
